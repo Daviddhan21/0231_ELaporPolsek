@@ -66,3 +66,8 @@ Aplikasi mobile berbasis Android untuk layanan pelaporan kejadian darurat dan pe
   * Penyusunan dan finalisasi dokumen spesifikasi kebutuhan perangkat lunak (**SRS v1.3**) beserta 5 diagram analisis (ERD, RAT, Use Case Diagram, Flow Diagram 6 Fitur, dan Activity Diagram Swimlane)
   * Perancangan skema 4 tabel basis data relasional, validasi poligon batas Jateng–DIY (`TRANSFERRED`), deteksi duplikat spasial, *anti-spam rate limiting* & dasar hukum KUHP/UU ITE, serta antrean sinkronisasi draf *offline*
   * Inisialisasi repositori GitHub dan dokumentasi awal `README.md`.
+ 
+* **Minggu 3 (30 November – 6 Desember 2026):**
+  * Revisi dokumen spesifikasi kebutuhan perangkat lunak (**SRS v1.4**) meliputi pembaruan *Data Dictionary*, penyesuaian *Use Case Diagram*, dan penyempurnaan *Activity Diagram Swimlane* dengan *single final node*.
+  * Sinkronisasi kontrak JSON autentikasi antara backend (`authController.js`) dan Android (`AuthModels.kt`, `AuthRepository.kt`) untuk alur registrasi NIK 16 digit serta login multirole (`PELAPOR` & `OFFICER`).
+  * Implementasi manajemen sesi berbasis JWT menggunakan `SessionDataStore`, `AuthInterceptor`, `AuthViewModel` (`StateFlow`), serta proteksi navigasi berbasis peran pada `AppNavGraph.kt`.
