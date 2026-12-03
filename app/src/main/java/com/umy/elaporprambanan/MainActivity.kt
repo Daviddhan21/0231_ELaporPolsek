@@ -3,45 +3,36 @@ package com.umy.elaporprambanan
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import com.umy.elaporprambanan.ui.theme.ELaporPolsekPrambananTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.umy.elaporprambanan.data.local.SessionDataStore
+import com.umy.elaporprambanan.data.remote.ApiService
+import com.umy.elaporprambanan.data.remote.RetrofitClient
+import com.umy.elaporprambanan.data.repository.AuthRepository
+import com.umy.elaporprambanan.ui.auth.AuthViewModel
+import com.umy.elaporprambanan.ui.auth.AuthViewModelFactory
+import com.umy.elaporprambanan.ui.navigation.AppNavGraph
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+
+        val sessionDataStore = SessionDataStore(applicationContext)
+        val apiService = RetrofitClient.getRetrofit(sessionDataStore).create(ApiService::class.java)
+        val authRepository = AuthRepository(apiService, sessionDataStore)
+        val authFactory = AuthViewModelFactory(authRepository)
+
         setContent {
-            ELaporPolsekPrambananTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
+            MaterialTheme {
+                Surface {
+                    val authViewModel: AuthViewModel = viewModel(factory = authFactory)
+                    AppNavGraph(
+                        authViewModel = authViewModel,
+                        sessionPrefs = sessionDataStore
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    ELaporPolsekPrambananTheme {
-        Greeting("Android")
     }
 }
