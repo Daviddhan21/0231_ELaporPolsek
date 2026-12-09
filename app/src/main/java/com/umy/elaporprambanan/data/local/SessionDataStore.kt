@@ -18,6 +18,7 @@ class SessionDataStore(private val context: Context) {
         val KEY_USER_ROLE = stringPreferencesKey("user_role") // PELAPOR | OFFICER
         val KEY_USER_NAME = stringPreferencesKey("user_name")
         val KEY_USER_ID = stringPreferencesKey("user_id")
+        val KEY_REMEMBER_ME = booleanPreferencesKey("remember_me")
         val KEY_IS_LOCAL_MODE = booleanPreferencesKey("is_local_mode")
 
         private const val LOCAL_HOTSPOT_URL = "http://10.0.2.2:3000/api/"
@@ -28,6 +29,8 @@ class SessionDataStore(private val context: Context) {
     val refreshTokenFlow: Flow<String?> = context.dataStore.data.map { it[KEY_REFRESH_TOKEN] }
     val userRoleFlow: Flow<String?> = context.dataStore.data.map { it[KEY_USER_ROLE] }
     val userNameFlow: Flow<String?> = context.dataStore.data.map { it[KEY_USER_NAME] }
+    val userIdFlow: Flow<String?> = context.dataStore.data.map { it[KEY_USER_ID] }
+    val rememberMeFlow: Flow<Boolean> = context.dataStore.data.map { it[KEY_REMEMBER_ME] ?: true }
 
     suspend fun getBaseUrl(): String {
         val isLocal = context.dataStore.data.map { it[KEY_IS_LOCAL_MODE] ?: true }.firstOrNull() ?: true
@@ -43,7 +46,8 @@ class SessionDataStore(private val context: Context) {
         refreshToken: String,
         role: String,
         name: String,
-        userId: String
+        userId: String,
+        rememberMe: Boolean = true
     ) {
         context.dataStore.edit { prefs ->
             prefs[KEY_ACCESS_TOKEN] = accessToken
@@ -51,10 +55,15 @@ class SessionDataStore(private val context: Context) {
             prefs[KEY_USER_ROLE] = role
             prefs[KEY_USER_NAME] = name
             prefs[KEY_USER_ID] = userId
+            prefs[KEY_REMEMBER_ME] = rememberMe
         }
     }
 
     suspend fun clearSession() {
-        context.dataStore.edit { it.clear() }
+        context.dataStore.edit { prefs ->
+            val keepLocalMode = prefs[KEY_IS_LOCAL_MODE] ?: true
+            prefs.clear()
+            prefs[KEY_IS_LOCAL_MODE] = keepLocalMode
+        }
     }
 }

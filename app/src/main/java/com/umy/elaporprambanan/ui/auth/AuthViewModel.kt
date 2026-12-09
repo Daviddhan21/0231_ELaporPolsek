@@ -33,7 +33,7 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
-    fun login(identifier: String, password: String) {
+    fun login(identifier: String, password: String, rememberMe: Boolean = true) {
         if (identifier.isBlank() || password.isBlank()) {
             _uiState.update { it.copy(errorMessage = "Email/NRP dan password wajib diisi.") }
             return
@@ -41,7 +41,7 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         val officerMode = _uiState.value.isOfficerMode
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null, successMessage = null) }
-            val result = repository.login(identifier, password, officerMode)
+            val result = repository.login(identifier, password, officerMode, rememberMe)
             result.onSuccess { res ->
                 _uiState.update {
                     it.copy(
@@ -58,6 +58,13 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
                     )
                 }
             }
+        }
+    }
+
+    fun restoreAndRefreshSession(onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val activeRole = repository.refreshSessionOnStartup()
+            onResult(activeRole)
         }
     }
 

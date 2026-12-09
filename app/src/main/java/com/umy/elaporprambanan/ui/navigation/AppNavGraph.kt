@@ -6,15 +6,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.umy.elaporprambanan.data.local.SessionDataStore
+import com.umy.elaporprambanan.data.remote.ApiService
+import com.umy.elaporprambanan.data.remote.RetrofitClient
+import com.umy.elaporprambanan.data.repository.ReportRepository
 import com.umy.elaporprambanan.ui.auth.AuthViewModel
 import com.umy.elaporprambanan.ui.auth.LoginScreen
 import com.umy.elaporprambanan.ui.auth.RegisterScreen
 import com.umy.elaporprambanan.ui.dashboard.OfficerDashboardScreen
 import com.umy.elaporprambanan.ui.dashboard.WargaMainScreen
+import com.umy.elaporprambanan.ui.report.ReportViewModel
+import com.umy.elaporprambanan.ui.report.ReportViewModelFactory
 import kotlinx.coroutines.flow.firstOrNull
 
 @Composable
@@ -25,14 +31,22 @@ fun AppNavGraph(
     val navController = rememberNavController()
     var startDest by remember { mutableStateOf<String?>(null) }
     val userName by sessionPrefs.userNameFlow.collectAsState(initial = "Pengguna")
+    val userId by sessionPrefs.userIdFlow.collectAsState(initial = "")
+
+    val reportViewModel: ReportViewModel = viewModel(
+        factory = remember(sessionPrefs) {
+            val apiService = RetrofitClient.getRetrofit(sessionPrefs).create(ApiService::class.java)
+            ReportViewModelFactory(ReportRepository(apiService))
+        }
+    )
 
     LaunchedEffect(Unit) {
-        val token = sessionPrefs.accessTokenFlow.firstOrNull()
-        val role = sessionPrefs.userRoleFlow.firstOrNull()
-        startDest = when {
-            !token.isNullOrBlank() && role == "OFFICER" -> "officer_dashboard"
-            !token.isNullOrBlank() && role == "PELAPOR" -> "warga_home"
-            else -> "login"
+        authViewModel.restoreAndRefreshSession { activeRole ->
+            startDest = when (activeRole) {
+                "OFFICER" -> "officer_dashboard"
+                "PELAPOR" -> "warga_home"
+                else -> "login"
+            }
         }
     }
 
@@ -65,6 +79,8 @@ fun AppNavGraph(
         composable("warga_home") {
             WargaMainScreen(
                 userName = userName ?: "Warga",
+                currentUserId = userId ?: "",
+                reportViewModel = reportViewModel,
                 onLogout = {
                     authViewModel.logout {
                         navController.navigate("login") {
@@ -77,6 +93,7 @@ fun AppNavGraph(
         composable("officer_dashboard") {
             OfficerDashboardScreen(
                 officerName = userName ?: "Petugas Polsek",
+                reportViewModel = reportViewModel,
                 onLogout = {
                     authViewModel.logout {
                         navController.navigate("login") {

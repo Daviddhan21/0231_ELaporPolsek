@@ -1,5 +1,7 @@
 package com.umy.elaporprambanan.ui.auth
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
@@ -9,9 +11,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.umy.elaporprambanan.R
 import com.umy.elaporprambanan.data.remote.ApiConfig
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -24,6 +30,7 @@ fun LoginScreen(
     val state by viewModel.uiState.collectAsState()
     var identifier by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var rememberMe by remember { mutableStateOf(true) }
     var isLocalServer by remember { mutableStateOf(ApiConfig.isLocalDemoMode) }
     val navy = Color(0xFF1B365D)
 
@@ -35,16 +42,34 @@ fun LoginScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = if (state.isOfficerMode) "Portal Petugas Polsek Prambanan"
-                        else "E-Lapor Polsek Prambanan",
-                        color = Color.White,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.logo_tribrata),
+                            contentDescription = "Logo Tribrata Polri",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.polda_jawa_tengah),
+                            contentDescription = "Logo Polda Jawa Tengah",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Text(
+                            text = if (state.isOfficerMode) "Portal Petugas Polsek"
+                            else "E-Lapor Polsek Prambanan",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = navy),
                 actions = {
-                    // REQ-AUTH-03: Tombol ikon kecil Officer di pojok kanan atas
                     IconButton(onClick = {
                         identifier = ""
                         password = ""
@@ -98,14 +123,32 @@ fun LoginScreen(
                 singleLine = true
             )
 
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { rememberMe = !rememberMe }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(
+                    checked = rememberMe,
+                    onCheckedChange = { rememberMe = it }
+                )
+                Text(
+                    text = "Tetap Login (Perbarui sesi otomatis saat aplikasi dibuka)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF334155)
+                )
+            }
+
             state.errorMessage?.let {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
             Button(
-                onClick = { viewModel.login(identifier, password) },
+                onClick = { viewModel.login(identifier, password, rememberMe) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -120,7 +163,6 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.height(10.dp))
-            // REQ-AUTH-05: Quick Demo Data Switcher
             OutlinedButton(
                 onClick = {
                     if (state.isOfficerMode) {
