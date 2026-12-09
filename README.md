@@ -71,3 +71,8 @@ Aplikasi mobile berbasis Android untuk layanan pelaporan kejadian darurat dan pe
   * Revisi dokumen spesifikasi kebutuhan perangkat lunak (**SRS v1.4**) meliputi pembaruan *Data Dictionary*, penyesuaian *Use Case Diagram*, dan penyempurnaan *Activity Diagram Swimlane* dengan *single final node*.
   * Sinkronisasi kontrak JSON autentikasi antara backend (`authController.js`) dan Android (`AuthModels.kt`, `AuthRepository.kt`) untuk alur registrasi NIK 16 digit serta login multirole (`PELAPOR` & `OFFICER`).
   * Implementasi manajemen sesi berbasis JWT menggunakan `SessionDataStore`, `AuthInterceptor`, `AuthViewModel` (`StateFlow`), serta proteksi navigasi berbasis peran pada `AppNavGraph.kt`.
+ 
+* **Minggu 4 (7 Desember – 13 Desember 2026):**
+  * Implementasi penuh modul manajemen laporan CRUD (`ReportRepository.kt`, `ReportViewModel.kt`, `ReportComponents.kt`) pada antarmuka Pelapor (`WargaMainScreen.kt`) dan Portal Petugas SPKT (`OfficerDashboardScreen.kt`), mencakup deteksi duplikat spasial (`HTTP 409` / *Force Submit*), penandaan luar wilayah hukum (`OUT_OF_JURISDICTION`), serta fitur panggilan darurat cepat (`SOS 110`).
+  * Integrasi peta interaktif *native* OpenStreetMap (`OSMDroid`) lengkap dengan visualisasi radius yurisdiksi 7 km Polsek Prambanan, fitur kunci koordinat GPS perangkat (`MapLocationPicker.kt`), dan *reverse geocoding* otomatis melalui Nominatim.
+  * Penambahan kompresi gambar otomatis sebelum unggah serta *rendering* visual foto bukti laporan dan foto dokumentasi TKP menggunakan `Coil` (`AsyncImage`), rotasi *refresh token* otomatis (`Remember Me`) saat aplikasi dibuka ulang, serta penyematan identitas visual institusi (Logo Tribrata Polri & Polda Jawa Tengah).
