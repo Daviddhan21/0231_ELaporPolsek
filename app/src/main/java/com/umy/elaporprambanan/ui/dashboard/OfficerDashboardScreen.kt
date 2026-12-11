@@ -53,8 +53,7 @@ fun OfficerDashboardScreen(
     val uiState by reportViewModel.uiState.collectAsState()
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
     var activeReportIdForDetail by remember { mutableStateOf<String?>(null) }
-    val polsekPoint = remember { GeoPoint(-7.7547, 110.4912) }
-
+    val polsekPoint = remember { GeoPoint(-7.75419, 110.50031) }
     DisposableEffect(Unit) {
         Configuration.getInstance().load(
             context.applicationContext,

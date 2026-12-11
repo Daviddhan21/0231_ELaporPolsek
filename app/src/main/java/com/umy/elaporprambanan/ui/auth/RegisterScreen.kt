@@ -1,19 +1,28 @@
 package com.umy.elaporprambanan.ui.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.umy.elaporprambanan.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -25,27 +34,50 @@ fun RegisterScreen(
     var nik by remember { mutableStateOf("") }
     var fullName by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var phoneNumber by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
     val navy = Color(0xFF1B365D)
-
-    LaunchedEffect(state.successMessage) {
-        if (state.successMessage != null) {
-            viewModel.clearMessages()
-            onBackToLogin()
-        }
-    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Registrasi Akun Warga", color = Color.White) },
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.logo_tribrata),
+                            contentDescription = "Logo Tribrata Polri",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Image(
+                            painter = painterResource(id = R.drawable.polda_jawa_tengah),
+                            contentDescription = "Logo Polda Jawa Tengah",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Text(
+                            text = "Registrasi Warga",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = {
                         viewModel.clearMessages()
                         onBackToLogin()
                     }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Kembali ke Login",
+                            tint = Color.White
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = navy)
@@ -58,30 +90,30 @@ fun RegisterScreen(
                 .padding(padding)
                 .padding(20.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = "Pendaftaran Pelapor E-Lapor",
-                style = MaterialTheme.typography.titleLarge,
+                text = "Pendaftaran Akun Pelapor",
+                style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = navy
             )
             Text(
-                text = "Identitas NIK 16 digit wajib diverifikasi sesuai ketentuan pelaporan masyarakat.",
+                text = "Gunakan data KTP yang valid untuk verifikasi laporan masyarakat",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray
             )
+            Spacer(Modifier.height(16.dp))
 
             OutlinedTextField(
                 value = nik,
-                onValueChange = { if (it.length <= 16) nik = it.filter { ch -> ch.isDigit() } },
+                onValueChange = { if (it.length <= 16 && it.all(Char::isDigit)) nik = it },
                 label = { Text("NIK (16 Digit)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                supportingText = { Text("${nik.length}/16 digit") },
-                isError = nik.isNotEmpty() && nik.length != 16,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = fullName,
@@ -90,41 +122,68 @@ fun RegisterScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = email,
                 onValueChange = { email = it },
-                label = { Text("Email Aktif") },
+                label = { Text("Alamat Email") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
-                value = phone,
-                onValueChange = { phone = it.filter { ch -> ch.isDigit() } },
+                value = phoneNumber,
+                onValueChange = { phoneNumber = it },
                 label = { Text("Nomor HP / WhatsApp") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
+            Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
                 value = password,
                 onValueChange = { password = it },
-                label = { Text("Password (Min. 6 Karakter)") },
-                visualTransformation = PasswordVisualTransformation(),
+                label = { Text("Password") },
+                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    val icon = if (passwordVisible) Icons.Filled.Visibility else Icons.Filled.VisibilityOff
+                    val description = if (passwordVisible) "Sembunyikan sandi" else "Tampilkan sandi"
+                    IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                        Icon(imageVector = icon, contentDescription = description)
+                    }
+                },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
 
             state.errorMessage?.let {
+                Spacer(Modifier.height(8.dp))
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
-            Spacer(Modifier.height(8.dp))
+            state.successMessage?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = Color(0xFF059669), style = MaterialTheme.typography.bodySmall)
+            }
+
+            Spacer(Modifier.height(16.dp))
             Button(
-                onClick = { viewModel.register(nik, fullName, email, phone, password) },
+                onClick = {
+                    viewModel.register(
+                        nik = nik,
+                        fullName = fullName,
+                        email = email,
+                        phoneNumber = phoneNumber,
+                        password = password,
+                        onRegistered = {
+                            onBackToLogin()
+                        }
+                    )
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
@@ -136,6 +195,17 @@ fun RegisterScreen(
                 } else {
                     Text("Daftar Sekarang")
                 }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            TextButton(
+                onClick = {
+                    viewModel.clearMessages()
+                    onBackToLogin()
+                },
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            ) {
+                Text("Sudah punya akun? Kembali ke Login")
             }
         }
     }

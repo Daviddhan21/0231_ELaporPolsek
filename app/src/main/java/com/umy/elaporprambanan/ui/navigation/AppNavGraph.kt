@@ -21,7 +21,6 @@ import com.umy.elaporprambanan.ui.dashboard.OfficerDashboardScreen
 import com.umy.elaporprambanan.ui.dashboard.WargaMainScreen
 import com.umy.elaporprambanan.ui.report.ReportViewModel
 import com.umy.elaporprambanan.ui.report.ReportViewModelFactory
-import kotlinx.coroutines.flow.firstOrNull
 
 @Composable
 fun AppNavGraph(
@@ -32,6 +31,7 @@ fun AppNavGraph(
     var startDest by remember { mutableStateOf<String?>(null) }
     val userName by sessionPrefs.userNameFlow.collectAsState(initial = "Pengguna")
     val userId by sessionPrefs.userIdFlow.collectAsState(initial = "")
+    val accessToken by sessionPrefs.accessTokenFlow.collectAsState(initial = "LOADING")
 
     val reportViewModel: ReportViewModel = viewModel(
         factory = remember(sessionPrefs) {
@@ -46,6 +46,17 @@ fun AppNavGraph(
                 "OFFICER" -> "officer_dashboard"
                 "PELAPOR" -> "warga_home"
                 else -> "login"
+            }
+        }
+    }
+
+    // Otomatis kembali ke layar Login apabila token dihapus / sesi berakhir di tengah penggunaan
+    LaunchedEffect(startDest, accessToken) {
+        if (startDest != null && accessToken == null) {
+            authViewModel.logout {
+                navController.navigate("login") {
+                    popUpTo(0) { inclusive = true }
+                }
             }
         }
     }

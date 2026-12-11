@@ -50,6 +50,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.*
 
+
 private fun calculateDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val r = 6371.0
     val dLat = Math.toRadians(lat2 - lat1)
@@ -126,9 +127,9 @@ private suspend fun reverseGeocodeNominatim(lat: Double, lng: Double): String {
 
 @Composable
 fun MapLocationPickerDialog(
-    initialLat: Double = -7.7547,
-    initialLng: Double = 110.4912,
-    initialAddress: String = "Jl. Raya Solo - Yogyakarta Km. 16, Prambanan",
+    initialLat: Double = -7.75419,
+    initialLng: Double = 110.50031,
+    initialAddress: String = "Mapolsek Prambanan, Tlogo, Kec. Prambanan, Kabupaten Klaten",
     onDismiss: () -> Unit,
     onConfirmLocation: (lat: Double, lng: Double, resolvedAddress: String) -> Unit
 ) {
@@ -143,10 +144,10 @@ fun MapLocationPickerDialog(
     var mapViewRef by remember { mutableStateOf<MapView?>(null) }
     var pinMarkerRef by remember { mutableStateOf<Marker?>(null) }
 
-    val polsekPoint = remember { GeoPoint(-7.7547, 110.4912) }
+    val polsekPoint = remember { GeoPoint(-7.75419, 110.50031) }
 
     val distanceFromPolsek = remember(pickedLat, pickedLng) {
-        calculateDistanceKm(-7.7547, 110.4912, pickedLat, pickedLng)
+        calculateDistanceKm(-7.75419, 110.50031, pickedLat, pickedLng)
     }
     val isOutOfJurisdiction = distanceFromPolsek > 7.0
 

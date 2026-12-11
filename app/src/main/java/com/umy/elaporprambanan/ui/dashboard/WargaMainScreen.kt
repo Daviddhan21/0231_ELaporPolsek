@@ -310,8 +310,7 @@ private fun ActiveMapTab(
     onSelectReport: (ReportDto) -> Unit
 ) {
     val context = LocalContext.current
-    val polsekPoint = remember { GeoPoint(-7.7547, 110.4912) }
-
+    val polsekPoint = remember { GeoPoint(-7.75419, 110.50031) }
     DisposableEffect(Unit) {
         Configuration.getInstance().load(
             context.applicationContext,
@@ -554,10 +553,10 @@ private fun CreateReportDialog(
     var description by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("HIGH") }
 
-    var currentLat by remember { mutableDoubleStateOf(-7.7547) }
-    var currentLng by remember { mutableDoubleStateOf(110.4912) }
+    var currentLat by remember { mutableDoubleStateOf(-7.75419) }
+    var currentLng by remember { mutableDoubleStateOf(110.50031) }
     var locationLabel by remember { mutableStateOf("Mapolsek Prambanan (Default)") }
-    var locationText by remember { mutableStateOf("Jl. Raya Solo - Yogyakarta Km. 16, Prambanan") }
+    var locationText by remember { mutableStateOf("Mapolsek Prambanan, Tlogo, Kec. Prambanan, Kabupaten Klaten") }
     var showMapPicker by remember { mutableStateOf(false) }
 
     var isAnonymous by remember { mutableStateOf(false) }
