@@ -52,8 +52,10 @@ fun AppNavGraph(
 
     // Otomatis kembali ke layar Login apabila token dihapus / sesi berakhir di tengah penggunaan
     LaunchedEffect(startDest, accessToken) {
-        if (startDest != null && accessToken == null) {
-            authViewModel.logout {
+        if (startDest != null && accessToken != "LOADING" && accessToken.isNullOrBlank()) {
+            authViewModel.resetAuthState()
+            val currentRoute = navController.currentBackStackEntry?.destination?.route
+            if (currentRoute != null && currentRoute != "login" && currentRoute != "register") {
                 navController.navigate("login") {
                     popUpTo(0) { inclusive = true }
                 }
