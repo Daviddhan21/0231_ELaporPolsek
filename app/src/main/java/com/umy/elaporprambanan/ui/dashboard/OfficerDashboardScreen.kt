@@ -54,6 +54,7 @@ fun OfficerDashboardScreen(
     var selectedStatusFilter by remember { mutableStateOf("ALL") }
     var activeReportIdForDetail by remember { mutableStateOf<String?>(null) }
     val polsekPoint = remember { GeoPoint(-7.75419, 110.50031) }
+
     DisposableEffect(Unit) {
         Configuration.getInstance().load(
             context.applicationContext,
@@ -133,10 +134,12 @@ fun OfficerDashboardScreen(
                     }
                 }
             }
-            uiState.errorMessage?.let { err ->
-                item {
-                    Surface(color = Color(0xFFFEE2E2), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Text(err, color = Color(0xFF991B1B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+            if (activeReportIdForDetail == null) {
+                uiState.errorMessage?.let { err ->
+                    item {
+                        Surface(color = Color(0xFFFEE2E2), shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Text(err, color = Color(0xFF991B1B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(10.dp))
+                        }
                     }
                 }
             }
@@ -231,12 +234,18 @@ fun OfficerDashboardScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "RESOLVED", "TRANSFERRED")
+                        val filters = listOf("ALL", "PENDING", "IN_PROGRESS", "SOLVED", "TRANSFERRED", "REJECTED")
                         items(filters) { status ->
                             FilterChip(
                                 selected = selectedStatusFilter == status,
                                 onClick = { selectedStatusFilter = status },
-                                label = { Text(status) }
+                                label = {
+                                    Text(
+                                        text = status,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             )
                         }
                     }
@@ -264,10 +273,11 @@ fun OfficerDashboardScreen(
     val detail = uiState.selectedDetail
     if (activeReportIdForDetail != null && detail != null) {
         var nextStatus by remember(detail.reportId) {
-            mutableStateOf(if (detail.status == "PENDING") "IN_PROGRESS" else "RESOLVED")
+            mutableStateOf(if (detail.status == "PENDING") "IN_PROGRESS" else "SOLVED")
         }
         var actionNotes by remember(detail.reportId) { mutableStateOf("") }
         var proofUri by remember(detail.reportId) { mutableStateOf<Uri?>(null) }
+        var localValidationError by remember(detail.reportId) { mutableStateOf<String?>(null) }
 
         val proofPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             proofUri = uri
@@ -277,6 +287,7 @@ fun OfficerDashboardScreen(
             detail = detail,
             onDismiss = {
                 activeReportIdForDetail = null
+                localValidationError = null
                 reportViewModel.clearSelectedDetail()
             },
             extraActions = {
@@ -287,22 +298,50 @@ fun OfficerDashboardScreen(
                     style = MaterialTheme.typography.labelLarge,
                     color = NavyPolsek
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("IN_PROGRESS", "RESOLVED", "TRANSFERRED").forEach { st ->
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(listOf("IN_PROGRESS", "SOLVED", "TRANSFERRED", "REJECTED")) { st ->
                         FilterChip(
                             selected = nextStatus == st,
                             onClick = { nextStatus = st },
-                            label = { Text(st, style = MaterialTheme.typography.labelSmall) }
+                            label = {
+                                Text(
+                                    text = st,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         )
                     }
                 }
                 OutlinedTextField(
                     value = actionNotes,
-                    onValueChange = { actionNotes = it },
+                    onValueChange = {
+                        actionNotes = it
+                        if (localValidationError != null) localValidationError = null
+                    },
                     label = { Text("Catatan Kronologi Tindakan Petugas") },
+                    isError = localValidationError != null,
                     minLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                val dialogError = localValidationError ?: uiState.errorMessage
+                if (!dialogError.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = dialogError,
+                            color = Color(0xFF991B1B),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
                 OutlinedButton(
                     onClick = { proofPicker.launch("image/*") },
                     modifier = Modifier.fillMaxWidth()
@@ -314,6 +353,11 @@ fun OfficerDashboardScreen(
                 Button(
                     enabled = !uiState.isSubmitting,
                     onClick = {
+                        if (actionNotes.isBlank()) {
+                            localValidationError = "Catatan tindakan petugas wajib diisi."
+                            return@Button
+                        }
+                        localValidationError = null
                         reportViewModel.respondToReport(
                             context = context,
                             reportId = detail.reportId,
@@ -323,6 +367,8 @@ fun OfficerDashboardScreen(
                         ) {
                             actionNotes = ""
                             proofUri = null
+                            activeReportIdForDetail = null
+                            reportViewModel.clearSelectedDetail()
                             reportViewModel.loadReports(status = selectedStatusFilter)
                         }
                     },
