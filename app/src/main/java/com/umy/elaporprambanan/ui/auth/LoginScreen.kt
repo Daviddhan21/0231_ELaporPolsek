@@ -178,8 +178,8 @@ fun LoginScreen(
             OutlinedButton(
                 onClick = {
                     if (state.isOfficerMode) {
-                        identifier = "89040231"
-                        password = "password123"
+                        identifier = "98040231"
+                        password = "polsek123"
                     } else {
                         identifier = "warga.prambanan@gmail.com"
                         password = "password123"
