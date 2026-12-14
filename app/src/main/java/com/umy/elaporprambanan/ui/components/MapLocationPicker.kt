@@ -50,7 +50,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.*
 
-
 private fun calculateDistanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
     val r = 6371.0
     val dLat = Math.toRadians(lat2 - lat1)
@@ -68,7 +67,6 @@ private fun fetchDeviceLocation(context: Context, onResult: (GeoPoint?) -> Unit)
         return
     }
 
-    // 1. Cek cache lokasi terakhir terlebih dahulu
     val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
     for (provider in providers) {
         val loc = try { lm.getLastKnownLocation(provider) } catch (_: Exception) { null }
@@ -78,7 +76,6 @@ private fun fetchDeviceLocation(context: Context, onResult: (GeoPoint?) -> Unit)
         }
     }
 
-    // 2. Jika cache kosong (umum di emulator), minta 1x pembaruan GPS aktif
     val activeProvider = when {
         lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
         lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
@@ -125,6 +122,7 @@ private suspend fun reverseGeocodeNominatim(lat: Double, lng: Double): String {
     }
 }
 
+@SuppressLint("ClickableViewAccessibility")
 @Composable
 fun MapLocationPickerDialog(
     initialLat: Double = -7.75419,
@@ -136,13 +134,22 @@ fun MapLocationPickerDialog(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val safeDefaultAddress = remember(initialAddress) {
+        if (initialAddress.contains("Kapuas", ignoreCase = true) || initialAddress.isBlank()) {
+            "Mapolsek Prambanan, Tlogo, Kec. Prambanan, Kabupaten Klaten"
+        } else {
+            initialAddress
+        }
+    }
+
     var pickedLat by remember { mutableDoubleStateOf(initialLat) }
     var pickedLng by remember { mutableDoubleStateOf(initialLng) }
-    var pickedAddress by remember { mutableStateOf(initialAddress) }
+    var pickedAddress by remember { mutableStateOf(safeDefaultAddress) }
     var gpsStatusNote by remember { mutableStateOf<String?>(null) }
     var isLocatingGps by remember { mutableStateOf(false) }
-    var mapViewRef by remember { mutableStateOf<MapView?>(null) }
-    var pinMarkerRef by remember { mutableStateOf<Marker?>(null) }
+
+    val mapHolder = remember { arrayOfNulls<MapView>(1) }
+    val markerHolder = remember { arrayOfNulls<Marker>(1) }
 
     val polsekPoint = remember { GeoPoint(-7.75419, 110.50031) }
 
@@ -154,11 +161,11 @@ fun MapLocationPickerDialog(
     fun updatePickedPoint(point: GeoPoint, moveCamera: Boolean = false) {
         pickedLat = point.latitude
         pickedLng = point.longitude
-        pinMarkerRef?.position = point
+        markerHolder[0]?.position = point
         if (moveCamera) {
-            mapViewRef?.controller?.animateTo(point)
+            mapHolder[0]?.controller?.animateTo(point)
         }
-        mapViewRef?.invalidate()
+        mapHolder[0]?.invalidate()
         scope.launch {
             pickedAddress = reverseGeocodeNominatim(point.latitude, point.longitude)
         }
@@ -197,7 +204,7 @@ fun MapLocationPickerDialog(
         )
         Configuration.getInstance().userAgentValue = context.packageName
         onDispose {
-            mapViewRef?.onPause()
+            mapHolder[0]?.onPause()
         }
     }
 
@@ -214,7 +221,6 @@ fun MapLocationPickerDialog(
             color = Color.White
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header dengan zIndex(1f) agar selalu di atas layer peta
                 Surface(
                     color = NavyPolsek,
                     modifier = Modifier
@@ -228,7 +234,7 @@ fun MapLocationPickerDialog(
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Pilih Titik Lokasi TKP", color = Color.White, fontWeight = FontWeight.Bold)
                             Text(
-                                "Ketuk peta / geser pin • Lingkaran = 7 km",
+                                "Ketuk peta 1x / tahan & geser pin • Lingkaran = 7 km",
                                 color = Color(0xFFCBD5E1),
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -262,7 +268,6 @@ fun MapLocationPickerDialog(
                     }
                 }
 
-                // Container Peta dengan clipToBounds() agar tidak meluber ke header/footer
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -279,15 +284,39 @@ fun MapLocationPickerDialog(
                                 val startPoint = GeoPoint(initialLat, initialLng)
                                 controller.setCenter(startPoint)
 
+                                setOnTouchListener { v, _ ->
+                                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                                    false
+                                }
+
+                                // 1. Lingkaran radius 7 km (paling bawah, tidak menangkap klik)
                                 val circlePoints = Polygon.pointsAsCircle(polsekPoint, 7000.0)
                                 val radiusCircle = Polygon().apply {
                                     points = circlePoints
                                     fillPaint.color = android.graphics.Color.argb(25, 59, 130, 246)
                                     outlinePaint.color = android.graphics.Color.rgb(27, 54, 93)
                                     outlinePaint.strokeWidth = 3f
+                                    setOnClickListener { _, _, _ -> false }
                                 }
                                 overlays.add(radiusCircle)
 
+                                // 2. Overlay penangkap klik peta (1x tap & long press)
+                                val tapOverlay = MapEventsOverlay(object : MapEventsReceiver {
+                                    override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                                        gpsStatusNote = null
+                                        p?.let { updatePickedPoint(it) }
+                                        return true
+                                    }
+
+                                    override fun longPressHelper(p: GeoPoint?): Boolean {
+                                        gpsStatusNote = null
+                                        p?.let { updatePickedPoint(it) }
+                                        return true
+                                    }
+                                })
+                                overlays.add(tapOverlay)
+
+                                // 3. Marker pin hijau paling atas (bisa ditahan & geser)
                                 val marker = Marker(this).apply {
                                     position = startPoint
                                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -302,26 +331,15 @@ fun MapLocationPickerDialog(
                                     })
                                 }
                                 overlays.add(marker)
-                                pinMarkerRef = marker
 
-                                val tapOverlay = MapEventsOverlay(object : MapEventsReceiver {
-                                    override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
-                                        gpsStatusNote = null
-                                        p?.let { updatePickedPoint(it) }
-                                        return true
-                                    }
-                                    override fun longPressHelper(p: GeoPoint?): Boolean = false
-                                })
-                                overlays.add(0, tapOverlay)
-
+                                markerHolder[0] = marker
+                                mapHolder[0] = this
                                 onResume()
-                                mapViewRef = this
                             }
                         }
                     )
                 }
 
-                // Footer dengan zIndex(1f) & background solid putih agar tidak tertutup peta
                 Surface(
                     color = Color.White,
                     shadowElevation = 6.dp,
