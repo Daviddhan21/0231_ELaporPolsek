@@ -106,6 +106,10 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
         }
     }
 
+    fun resetAuthState() {
+        _uiState.value = AuthUiState()
+    }
+
     fun logout(onLoggedOut: () -> Unit = {}) {
         viewModelScope.launch {
             repository.logout()
