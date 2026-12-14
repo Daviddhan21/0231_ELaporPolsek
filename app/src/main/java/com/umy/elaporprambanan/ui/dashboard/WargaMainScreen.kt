@@ -171,14 +171,16 @@ fun WargaMainScreen(
                     )
                 }
             }
-            uiState.errorMessage?.let { err ->
-                Surface(color = Color(0xFFFEE2E2), modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = err,
-                        color = Color(0xFF991B1B),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp)
-                    )
+            if (!showCreateDialog) {
+                uiState.errorMessage?.let { err ->
+                    Surface(color = Color(0xFFFEE2E2), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = err,
+                            color = Color(0xFF991B1B),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(12.dp)
+                        )
+                    }
                 }
             }
 
@@ -248,10 +250,12 @@ fun WargaMainScreen(
     if (showCreateDialog) {
         CreateReportDialog(
             isSubmitting = uiState.isSubmitting,
+            errorMessage = uiState.errorMessage,
             duplicateMessage = uiState.duplicateMessage,
             duplicateTitle = uiState.duplicateAlert?.title,
             onDismiss = {
                 reportViewModel.dismissDuplicateDialog()
+                reportViewModel.clearFeedback()
                 showCreateDialog = false
             },
             onSubmit = { catId, title, desc, priority, loc, lat, lng, isAnon, force, uri ->
@@ -338,10 +342,10 @@ private fun ActiveMapTab(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text("Peta Yurisdiksi Polsek Prambanan", color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("Pusat: -7.7547, 110.4912 • Radius 7.0 km", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelSmall)
+                            Text("Pusat: -7.75419, 110.50031 • Radius 7.0 km", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.labelSmall)
                         }
                         TextButton(onClick = {
-                            val gmmUri = Uri.parse("geo:-7.7547,110.4912?q=-7.7547,110.4912(Polsek+Prambanan)")
+                            val gmmUri = Uri.parse("geo:-7.75419,110.50031?q=-7.75419,110.50031(Polsek+Prambanan)")
                             context.startActivity(Intent(Intent.ACTION_VIEW, gmmUri))
                         }) {
                             Text("Buka Maps", color = Color(0xFF93C5FD))
@@ -542,13 +546,25 @@ private fun EmergencySosTab() {
 @Composable
 private fun CreateReportDialog(
     isSubmitting: Boolean,
+    errorMessage: String?,
     duplicateMessage: String?,
     duplicateTitle: String?,
     onDismiss: () -> Unit,
     onSubmit: (Int, String, String, String, String, Double, Double, Boolean, Boolean, Uri?) -> Unit
 ) {
-    var selectedCat by remember { mutableStateOf(DefaultCategories.first()) }
+    val categoryOptions = remember {
+        if (DefaultCategories.any { it.id == 6 || it.name.equals("Lainnya", ignoreCase = true) }) {
+            DefaultCategories
+        } else {
+            DefaultCategories + DefaultCategories.first().copy(id = 6, name = "Lainnya")
+        }
+    }
+
+    var selectedCat by remember { mutableStateOf(categoryOptions.first()) }
     var catExpanded by remember { mutableStateOf(false) }
+    var customCategory by remember { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var priority by remember { mutableStateOf("HIGH") }
@@ -561,6 +577,8 @@ private fun CreateReportDialog(
 
     var isAnonymous by remember { mutableStateOf(false) }
     var imageUri by remember { mutableStateOf<Uri?>(null) }
+
+    val isOtherCategory = selectedCat.id == 6 || selectedCat.name.equals("Lainnya", ignoreCase = true)
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         imageUri = uri
@@ -593,6 +611,22 @@ private fun CreateReportDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                val activeError = localError ?: errorMessage
+                if (!activeError.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = activeError,
+                            color = Color(0xFF991B1B),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
                 if (duplicateMessage != null) {
                     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFEF3C7))) {
                         Column(modifier = Modifier.padding(10.dp)) {
@@ -604,8 +638,13 @@ private fun CreateReportDialog(
                             Spacer(Modifier.height(6.dp))
                             Button(
                                 onClick = {
+                                    val formattedTitle = if (isOtherCategory && customCategory.isNotBlank()) {
+                                        "[${customCategory.trim()}] ${title.trim()}"
+                                    } else {
+                                        title.trim()
+                                    }
                                     onSubmit(
-                                        selectedCat.id, title, description, priority, locationText,
+                                        selectedCat.id, formattedTitle, description, priority, locationText,
                                         currentLat, currentLng, isAnonymous, true, imageUri
                                     )
                                 },
@@ -627,21 +666,39 @@ private fun CreateReportDialog(
                         modifier = Modifier.menuAnchor().fillMaxWidth()
                     )
                     ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                        DefaultCategories.forEach { cat ->
+                        categoryOptions.forEach { cat ->
                             DropdownMenuItem(
                                 text = { Text(cat.name) },
                                 onClick = {
                                     selectedCat = cat
                                     catExpanded = false
+                                    localError = null
                                 }
                             )
                         }
                     }
                 }
 
+                if (isOtherCategory) {
+                    OutlinedTextField(
+                        value = customCategory,
+                        onValueChange = {
+                            customCategory = it
+                            if (localError != null) localError = null
+                        },
+                        label = { Text("Sebutkan Kategori Kejadian") },
+                        placeholder = { Text("Contoh: Penipuan Online / Kebakaran Lahan") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it },
+                    onValueChange = {
+                        title = it
+                        if (localError != null) localError = null
+                    },
                     label = { Text("Judul Laporan") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -649,7 +706,10 @@ private fun CreateReportDialog(
 
                 OutlinedTextField(
                     value = description,
-                    onValueChange = { description = it },
+                    onValueChange = {
+                        description = it
+                        if (localError != null) localError = null
+                    },
                     label = { Text("Kronologi Lengkap") },
                     minLines = 3,
                     modifier = Modifier.fillMaxWidth()
@@ -711,8 +771,22 @@ private fun CreateReportDialog(
             Button(
                 enabled = !isSubmitting,
                 onClick = {
+                    if (isOtherCategory && customCategory.isBlank()) {
+                        localError = "Silakan isi kategori kejadian secara manual."
+                        return@Button
+                    }
+                    if (title.isBlank() || description.isBlank()) {
+                        localError = "Judul laporan dan kronologi wajib diisi."
+                        return@Button
+                    }
+                    localError = null
+                    val formattedTitle = if (isOtherCategory) {
+                        "[${customCategory.trim()}] ${title.trim()}"
+                    } else {
+                        title.trim()
+                    }
                     onSubmit(
-                        selectedCat.id, title, description, priority, locationText,
+                        selectedCat.id, formattedTitle, description, priority, locationText,
                         currentLat, currentLng, isAnonymous, false, imageUri
                     )
                 },
