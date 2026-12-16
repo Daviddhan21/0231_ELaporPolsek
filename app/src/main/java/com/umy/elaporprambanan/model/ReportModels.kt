@@ -93,8 +93,17 @@ data class ReportResponseItemDto(
     @SerializedName("officer_name") val officerName: String? = null,
     @SerializedName("badge_number") val badgeNumber: String? = null,
     @SerializedName("unit_name") val unitName: String? = null,
-    @SerializedName("status_after") val statusAfter: String? = null,
-    val notes: String? = null,
-    @SerializedName("proof_image_url") val proofImageUrl: String? = null,
+    @SerializedName(
+        value = "status_after",
+        alternate = ["new_status", "status", "status_to", "updated_status"]
+    ) val statusAfter: String? = null,
+    @SerializedName(
+        value = "notes",
+        alternate = ["officer_notes", "action_notes", "note", "response_notes", "description", "comment"]
+    ) val notes: String? = null,
+    @SerializedName(
+        value = "proof_image_url",
+        alternate = ["image_url", "documentation_url", "photo_url"]
+    ) val proofImageUrl: String? = null,
     @SerializedName("created_at") val createdAt: String
 )
