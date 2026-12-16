@@ -35,6 +35,7 @@ import com.umy.elaporprambanan.data.model.ReportDetailDto
 import com.umy.elaporprambanan.data.model.ReportDto
 import com.umy.elaporprambanan.ui.components.*
 import com.umy.elaporprambanan.ui.report.ReportViewModel
+import kotlinx.coroutines.delay
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -69,6 +70,13 @@ fun WargaMainScreen(
     var editingReport by remember { mutableStateOf<ReportDetailDto?>(null) }
     var onlyMine by remember { mutableStateOf(true) }
     var searchQuery by remember { mutableStateOf("") }
+
+    LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
+        if (uiState.successMessage != null || (!showCreateDialog && uiState.errorMessage != null)) {
+            delay(4000)
+            reportViewModel.clearFeedback()
+        }
+    }
 
     LaunchedEffect(selectedTab, onlyMine) {
         when (selectedTab) {
@@ -124,7 +132,11 @@ fun WargaMainScreen(
                     }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
                     }
-                    IconButton(onClick = onLogout) {
+                    IconButton(onClick = {
+                        reportViewModel.clearFeedback()
+                        reportViewModel.clearSelectedDetail()
+                        onLogout()
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout", tint = Color.White)
                     }
                 }

@@ -34,6 +34,7 @@ import com.umy.elaporprambanan.ui.components.NavyPolsek
 import com.umy.elaporprambanan.ui.components.ReportCard
 import com.umy.elaporprambanan.ui.components.ReportDetailDialog
 import com.umy.elaporprambanan.ui.report.ReportViewModel
+import kotlinx.coroutines.delay
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -62,6 +63,13 @@ fun OfficerDashboardScreen(
         )
         Configuration.getInstance().userAgentValue = context.packageName
         onDispose { }
+    }
+
+    LaunchedEffect(uiState.successMessage, uiState.errorMessage) {
+        if (uiState.successMessage != null || (activeReportIdForDetail == null && uiState.errorMessage != null)) {
+            delay(4000)
+            reportViewModel.clearFeedback()
+        }
     }
 
     LaunchedEffect(selectedStatusFilter) {
@@ -112,7 +120,11 @@ fun OfficerDashboardScreen(
                     IconButton(onClick = { reportViewModel.loadReports(status = selectedStatusFilter) }) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh", tint = Color.White)
                     }
-                    IconButton(onClick = onLogout) {
+                    IconButton(onClick = {
+                        reportViewModel.clearFeedback()
+                        reportViewModel.clearSelectedDetail()
+                        onLogout()
+                    }) {
                         Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = "Logout", tint = Color.White)
                     }
                 }
