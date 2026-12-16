@@ -1,5 +1,7 @@
 package com.umy.elaporprambanan.ui.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
@@ -33,7 +36,8 @@ val DefaultCategories = listOf(
     CategoryOption(2, "Kecelakaan Lalu Lintas"),
     CategoryOption(3, "Gangguan Kamtibmas / Tawuran"),
     CategoryOption(4, "Bencana Alam / Pohon Tumbang"),
-    CategoryOption(5, "Kehilangan Barang / Orang")
+    CategoryOption(5, "Kehilangan Barang / Orang"),
+    CategoryOption(6, "Lainnya")
 )
 
 private fun resolveImageUrl(serverHost: String, relativePath: String?): String? {
@@ -49,8 +53,9 @@ fun StatusBadge(status: String) {
     val (bg, fg, label) = when (status.uppercase()) {
         "PENDING" -> Triple(Color(0xFFFEF3C7), Color(0xFF92400E), "MENUNGGU")
         "IN_PROGRESS" -> Triple(Color(0xFFDBEAFE), Color(0xFF1E40AF), "DITINDAKLANJUTI")
-        "RESOLVED" -> Triple(Color(0xFFD1FAE5), Color(0xFF065F46), "SELESAI")
+        "RESOLVED", "SOLVED" -> Triple(Color(0xFFD1FAE5), Color(0xFF065F46), "SELESAI")
         "TRANSFERRED" -> Triple(Color(0xFFF3E8FF), Color(0xFF6B21A8), "DILIMPAHKAN")
+        "REJECTED" -> Triple(Color(0xFFFEE2E2), Color(0xFF991B1B), "DITOLAK")
         else -> Triple(Color(0xFFE2E8F0), Color(0xFF334155), status)
     }
     Surface(color = bg, shape = RoundedCornerShape(6.dp)) {
@@ -212,6 +217,21 @@ fun ReportDetailDialog(
                 Text("Pelapor: ${detail.reporterName ?: "-"}${detail.reporterNik?.let { " (NIK: $it)" } ?: ""}", style = MaterialTheme.typography.bodySmall)
                 Text("Lokasi: ${detail.incidentLocation}", style = MaterialTheme.typography.bodySmall)
                 Text("Koordinat: ${detail.latitude}, ${detail.longitude}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+
+                OutlinedButton(
+                    onClick = {
+                        val encodedLabel = Uri.encode(detail.title)
+                        val mapsUri = Uri.parse("geo:${detail.latitude},${detail.longitude}?q=${detail.latitude},${detail.longitude}($encodedLabel)")
+                        context.startActivity(Intent(Intent.ACTION_VIEW, mapsUri))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NavyPolsek)
+                ) {
+                    Icon(Icons.Default.Directions, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Buka Rute TKP di Google Maps", style = MaterialTheme.typography.labelMedium)
+                }
+
                 if (detail.outOfJurisdiction) {
                     Text(
                         "Status Wilayah: OUT_OF_JURISDICTION (Di luar radius 7 km Polsek Prambanan)",
