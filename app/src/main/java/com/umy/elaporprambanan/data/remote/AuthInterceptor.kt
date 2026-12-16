@@ -8,13 +8,27 @@ import okhttp3.Response
 
 class AuthInterceptor(private val sessionDataStore: SessionDataStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
+        val originalRequest = chain.request()
+        val path = originalRequest.url.encodedPath
+
         val token: String? = runBlocking {
             sessionDataStore.accessTokenFlow.firstOrNull()
         }
-        val requestBuilder = chain.request().newBuilder()
+
+        val requestBuilder = originalRequest.newBuilder()
         if (!token.isNullOrBlank()) {
             requestBuilder.addHeader("Authorization", "Bearer $token")
         }
-        return chain.proceed(requestBuilder.build())
+
+        val response = chain.proceed(requestBuilder.build())
+
+        val isAuthEndpoint = path.endsWith("/login") || path.endsWith("/register") || path.endsWith("/refresh")
+        if (response.code == 401 && !isAuthEndpoint && !token.isNullOrBlank()) {
+            runBlocking {
+                sessionDataStore.clearSession()
+            }
+        }
+
+        return response
     }
 }
