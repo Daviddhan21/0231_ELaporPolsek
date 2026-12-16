@@ -41,6 +41,18 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
+import kotlin.math.*
+
+private fun calculatePolsekDistanceKm(lat: Double, lng: Double): Double {
+    val polsekLat = -7.75419
+    val polsekLng = 110.50031
+    val r = 6371.0
+    val dLat = Math.toRadians(lat - polsekLat)
+    val dLon = Math.toRadians(lng - polsekLng)
+    val a = sin(dLat / 2).pow(2) +
+            cos(Math.toRadians(polsekLat)) * cos(Math.toRadians(lat)) * sin(dLon / 2).pow(2)
+    return 2 * r * asin(sqrt(a))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -556,7 +568,7 @@ private fun CreateReportDialog(
         if (DefaultCategories.any { it.id == 6 || it.name.equals("Lainnya", ignoreCase = true) }) {
             DefaultCategories
         } else {
-            DefaultCategories + DefaultCategories.first().copy(id = 6, name = "Lainnya")
+            DefaultCategories + CategoryOption(id = 6, name = "Lainnya")
         }
     }
 
@@ -579,6 +591,10 @@ private fun CreateReportDialog(
     var imageUri by remember { mutableStateOf<Uri?>(null) }
 
     val isOtherCategory = selectedCat.id == 6 || selectedCat.name.equals("Lainnya", ignoreCase = true)
+    val distanceFromPolsekKm = remember(currentLat, currentLng) {
+        calculatePolsekDistanceKm(currentLat, currentLng)
+    }
+    val isOutOfJurisdiction = distanceFromPolsekKm > 7.0
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         imageUri = uri
@@ -740,6 +756,23 @@ private fun CreateReportDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF475569)
                 )
+                Surface(
+                    color = if (isOutOfJurisdiction) Color(0xFFFEF3C7) else Color(0xFFECFDF5),
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = if (isOutOfJurisdiction) {
+                            "Jarak: ${"%.2f".format(distanceFromPolsekKm)} km • Luar Yurisdiksi (> 7 km)"
+                        } else {
+                            "Jarak: ${"%.2f".format(distanceFromPolsekKm)} km • Dalam Yurisdiksi Polsek Prambanan"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isOutOfJurisdiction) Color(0xFFB45309) else Color(0xFF065F46),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                }
 
                 OutlinedTextField(
                     value = locationText,
@@ -801,6 +834,7 @@ private fun CreateReportDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditReportDialog(
     report: ReportDetailDto,
@@ -808,11 +842,28 @@ private fun EditReportDialog(
     onDismiss: () -> Unit,
     onSave: (Int, String, String, String, String, Uri?) -> Unit
 ) {
-    var title by remember { mutableStateOf(report.title) }
-    var description by remember { mutableStateOf(report.description) }
-    var priority by remember { mutableStateOf(report.priorityLevel) }
-    var locationText by remember { mutableStateOf(report.incidentLocation) }
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    val categoryOptions = remember {
+        if (DefaultCategories.any { it.id == 6 || it.name.equals("Lainnya", ignoreCase = true) }) {
+            DefaultCategories
+        } else {
+            DefaultCategories + CategoryOption(id = 6, name = "Lainnya")
+        }
+    }
+
+    var selectedCat by remember(report.reportId) {
+        mutableStateOf(categoryOptions.find { it.id == report.categoryId } ?: categoryOptions.first())
+    }
+    var catExpanded by remember { mutableStateOf(false) }
+    var customCategory by remember(report.reportId) { mutableStateOf("") }
+    var localError by remember { mutableStateOf<String?>(null) }
+
+    var title by remember(report.reportId) { mutableStateOf(report.title) }
+    var description by remember(report.reportId) { mutableStateOf(report.description) }
+    var priority by remember(report.reportId) { mutableStateOf(report.priorityLevel) }
+    var locationText by remember(report.reportId) { mutableStateOf(report.incidentLocation) }
+    var imageUri by remember(report.reportId) { mutableStateOf<Uri?>(null) }
+
+    val isOtherCategory = selectedCat.id == 6 || selectedCat.name.equals("Lainnya", ignoreCase = true)
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         imageUri = uri
@@ -822,10 +873,89 @@ private fun EditReportDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit Laporan (Status PENDING)", fontWeight = FontWeight.Bold, color = NavyPolsek) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Judul") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = description, onValueChange = { description = it }, label = { Text("Kronologi") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = locationText, onValueChange = { locationText = it }, label = { Text("Lokasi") }, modifier = Modifier.fillMaxWidth())
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (!localError.isNullOrBlank()) {
+                    Surface(
+                        color = Color(0xFFFEE2E2),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = localError!!,
+                            color = Color(0xFF991B1B),
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = !catExpanded }) {
+                    OutlinedTextField(
+                        value = selectedCat.name,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori Insiden") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                    )
+                    ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                        categoryOptions.forEach { cat ->
+                            DropdownMenuItem(
+                                text = { Text(cat.name) },
+                                onClick = {
+                                    selectedCat = cat
+                                    catExpanded = false
+                                    localError = null
+                                }
+                            )
+                        }
+                    }
+                }
+
+                if (isOtherCategory) {
+                    OutlinedTextField(
+                        value = customCategory,
+                        onValueChange = {
+                            customCategory = it
+                            if (localError != null) localError = null
+                        },
+                        label = { Text("Kategori Manual (Opsional jika sudah di judul)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        if (localError != null) localError = null
+                    },
+                    label = { Text("Judul") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = {
+                        description = it
+                        if (localError != null) localError = null
+                    },
+                    label = { Text("Kronologi") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = locationText,
+                    onValueChange = { locationText = it },
+                    label = { Text("Lokasi") },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf("LOW", "MEDIUM", "HIGH", "CRITICAL").forEach { p ->
                         FilterChip(selected = priority == p, onClick = { priority = p }, label = { Text(p, style = MaterialTheme.typography.labelSmall) })
@@ -839,7 +969,20 @@ private fun EditReportDialog(
         confirmButton = {
             Button(
                 enabled = !isSubmitting,
-                onClick = { onSave(report.categoryId, title, description, priority, locationText, imageUri) }
+                onClick = {
+                    if (title.isBlank() || description.isBlank()) {
+                        localError = "Judul laporan dan kronologi wajib diisi."
+                        return@Button
+                    }
+                    localError = null
+                    val finalTitle = if (isOtherCategory && customCategory.isNotBlank() && !title.trim().startsWith("[")) {
+                        "[${customCategory.trim()}] ${title.trim()}"
+                    } else {
+                        title.trim()
+                    }
+                    onSave(selectedCat.id, finalTitle, description.trim(), priority, locationText.trim(), imageUri)
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = NavyPolsek)
             ) {
                 Text(if (isSubmitting) "Menyimpan..." else "Simpan Perubahan")
             }
